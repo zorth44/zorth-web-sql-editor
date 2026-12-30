@@ -17,17 +17,22 @@ final class HiveSqlScanner {
         List<String> out = new ArrayList<String>();
         if (sql == null) return out;
         int start = 0;
+        boolean hasContent = false;
         State state = State.NORMAL;
         for (int i = 0; i < sql.length(); i++) {
             char c = sql.charAt(i), n = i + 1 < sql.length() ? sql.charAt(i + 1) : '\0';
             switch (state) {
                 case NORMAL:
-                    if (c == '\'') state = State.SINGLE;
-                    else if (c == '"') state = State.DOUBLE;
-                    else if (c == '`') state = State.BACKTICK;
-                    else if (c == '-' && n == '-' && (i + 2 >= sql.length() || Character.isWhitespace(sql.charAt(i + 2)))) { state = State.LINE; i++; }
+                    if (c == '\'') { hasContent = true; state = State.SINGLE; }
+                    else if (c == '"') { hasContent = true; state = State.DOUBLE; }
+                    else if (c == '`') { hasContent = true; state = State.BACKTICK; }
+                    else if (c == '-' && n == '-') { state = State.LINE; i++; }
                     else if (c == '/' && n == '*') { state = State.BLOCK; i++; }
-                    else if (c == ';') { add(out, sql.substring(start, i)); start = i + 1; }
+                    else if (c == ';') {
+                        if (hasContent) add(out, sql.substring(start, i));
+                        start = i + 1;
+                        hasContent = false;
+                    } else if (!Character.isWhitespace(c)) hasContent = true;
                     break;
                 case SINGLE:
                     if (c == '\\') i++;
@@ -56,7 +61,7 @@ final class HiveSqlScanner {
         if (state == State.SINGLE || state == State.DOUBLE || state == State.BACKTICK || state == State.BLOCK) {
             throw ApiException.validation("statement", "INVALID", "SQL 引号或注释未闭合");
         }
-        add(out, sql.substring(start));
+        if (hasContent) add(out, sql.substring(start));
         return out;
     }
 

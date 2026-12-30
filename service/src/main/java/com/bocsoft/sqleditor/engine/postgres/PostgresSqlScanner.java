@@ -17,26 +17,36 @@ final class PostgresSqlScanner {
         List<String> out = new ArrayList<String>();
         if (sql == null) return out;
         int start = 0;
+        boolean hasContent = false;
+        int blockDepth = 0;
         State state = State.NORMAL;
         String dollarTag = null;
         for (int i = 0; i < sql.length(); i++) {
             char c = sql.charAt(i), n = i + 1 < sql.length() ? sql.charAt(i + 1) : '\0';
             switch (state) {
                 case NORMAL:
-                    if (isEscapedStringStart(sql, i)) { state = State.ESC_STRING; i++; }
-                    else if (c == '\'') state = State.SINGLE;
-                    else if (c == '"') state = State.DOUBLE;
+                    if (isEscapedStringStart(sql, i)) { hasContent = true; state = State.ESC_STRING; i++; }
+                    else if (c == '\'') { hasContent = true; state = State.SINGLE; }
+                    else if (c == '"') { hasContent = true; state = State.DOUBLE; }
                     else if (c == '$') {
+                        hasContent = true;
                         int tagEnd = dollarTagEnd(sql, i);
                         if (tagEnd >= 0) {
                             dollarTag = sql.substring(i, tagEnd + 1);
                             state = State.DOLLAR;
                             i = tagEnd;
                         }
-                    } else if (c == '-' && n == '-' && (i + 2 >= sql.length() || Character.isWhitespace(sql.charAt(i + 2)))) {
+                    } else if (c == '-' && n == '-') {
                         state = State.LINE; i++;
-                    } else if (c == '/' && n == '*') { state = State.BLOCK; i++; }
-                    else if (c == ';') { add(out, sql.substring(start, i)); start = i + 1; }
+                    } else if (c == '/' && n == '*') {
+                        blockDepth = 1;
+                        state = State.BLOCK;
+                        i++;
+                    } else if (c == ';') {
+                        if (hasContent) add(out, sql.substring(start, i));
+                        start = i + 1;
+                        hasContent = false;
+                    } else if (!Character.isWhitespace(c)) hasContent = true;
                     break;
                 case SINGLE:
                     if (c == '\'' && n == '\'') i++;
@@ -62,7 +72,12 @@ final class PostgresSqlScanner {
                     if (c == '\n' || c == '\r') state = State.NORMAL;
                     break;
                 case BLOCK:
-                    if (c == '*' && n == '/') { state = State.NORMAL; i++; }
+                    if (c == '/' && n == '*') { blockDepth++; i++; }
+                    else if (c == '*' && n == '/') {
+                        blockDepth--;
+                        i++;
+                        if (blockDepth == 0) state = State.NORMAL;
+                    }
                     break;
                 default:
                     break;
@@ -71,7 +86,7 @@ final class PostgresSqlScanner {
         if (state == State.SINGLE || state == State.ESC_STRING || state == State.DOUBLE || state == State.DOLLAR || state == State.BLOCK) {
             throw ApiException.validation("statement", "INVALID", "SQL 引号或注释未闭合");
         }
-        add(out, sql.substring(start));
+        if (hasContent) add(out, sql.substring(start));
         return out;
     }
 
