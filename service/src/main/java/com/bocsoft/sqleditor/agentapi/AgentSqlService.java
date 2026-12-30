@@ -59,13 +59,14 @@ public class AgentSqlService {
                                            String requestId, String clientIp) {
         EngineSupport engine = engine(auth, dataSourceId);
         safety.requireSafeSelect(engine, request.getSql());
+        int timeout = explainTimeoutSeconds(request);
         String namespace = AgentNamespaceResolver.resolve(request.getDatabase(), request.getSchema());
         SqlExplainRequest forwarded = new SqlExplainRequest();
         forwarded.setExecutionId(request.getExecutionId());
         forwarded.setDataSourceId(dataSourceId);
         forwarded.setDatabase(namespace);
         forwarded.setStatement(request.getSql());
-        forwarded.setTimeoutSeconds(request.getTimeoutSeconds());
+        forwarded.setTimeoutSeconds(timeout);
         return mapper.explain(explains.planDetailed(auth, forwarded, requestId, clientIp).getEvidence());
     }
 
@@ -108,7 +109,9 @@ public class AgentSqlService {
     }
 
     public int explainTimeoutSeconds(AgentSqlExplainRequest request) {
-        return clampDown(request.getTimeoutSeconds(), properties.getExecution().getTimeoutSeconds());
+        SqlEditorProperties.AgentApi agent = properties.getAgentApi();
+        int timeoutCap = Math.min(agent.getTimeoutSeconds(), properties.getExecution().getTimeoutSeconds());
+        return clampDown(request.getTimeoutSeconds(), timeoutCap);
     }
 
     private int clampDown(Integer requested, int cap) {

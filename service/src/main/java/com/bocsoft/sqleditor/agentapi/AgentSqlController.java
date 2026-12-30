@@ -8,15 +8,18 @@ import com.bocsoft.sqleditor.agentapi.api.AgentSqlRequest;
 import com.bocsoft.sqleditor.agentapi.api.AgentSqlValidateResponse;
 import com.bocsoft.sqleditor.auth.AuthContext;
 import com.bocsoft.sqleditor.auth.CurrentAuth;
+import com.bocsoft.sqleditor.common.ApiException;
 import com.bocsoft.sqleditor.common.ClientIpResolver;
 import com.bocsoft.sqleditor.common.RequestIds;
 import com.bocsoft.sqleditor.execution.SqlExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Collections;
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -60,8 +63,12 @@ public class AgentSqlController {
             executions.asyncTimeoutMs(service.explainTimeoutSeconds(request)), executor,
             () -> service.explain(auth, id, request, requestId, clientIp));
         task.onTimeout(() -> {
-            executions.cancel(auth, request.getExecutionId());
-            return null;
+            try {
+                executions.cancel(auth, request.getExecutionId());
+            } catch (ApiException ignored) {
+            }
+            throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "SQL_EXECUTION_TIMEOUT", "SQL 执行超时",
+                Collections.singletonMap("executionId", request.getExecutionId()));
         });
         return task;
     }
@@ -78,8 +85,12 @@ public class AgentSqlController {
             executions.asyncTimeoutMs(service.queryTimeoutSeconds(request)), executor,
             () -> service.query(auth, id, request, requestId, clientIp));
         task.onTimeout(() -> {
-            executions.cancel(auth, request.getExecutionId());
-            return null;
+            try {
+                executions.cancel(auth, request.getExecutionId());
+            } catch (ApiException ignored) {
+            }
+            throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "SQL_EXECUTION_TIMEOUT", "SQL 执行超时",
+                Collections.singletonMap("executionId", request.getExecutionId()));
         });
         return task;
     }

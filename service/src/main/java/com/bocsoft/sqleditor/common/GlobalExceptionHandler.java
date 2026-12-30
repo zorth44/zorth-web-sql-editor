@@ -70,6 +70,12 @@ public class GlobalExceptionHandler {
             new FieldError("body", "MALFORMED_JSON", "请求 JSON 格式不合法")), request);
     }
 
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestTimeoutException.class)
+    public ResponseEntity<ApiError> asyncTimeout(org.springframework.web.context.request.async.AsyncRequestTimeoutException exception,
+                                                 HttpServletRequest request) {
+        return response(HttpStatus.GATEWAY_TIMEOUT, "SQL_EXECUTION_TIMEOUT", "SQL 执行超时", null, request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> unexpected(Exception exception, HttpServletRequest request) {
         LOG.error("Unhandled request failure requestId={} type={}", requestId(request),
