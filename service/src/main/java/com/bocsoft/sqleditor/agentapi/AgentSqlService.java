@@ -52,6 +52,7 @@ public class AgentSqlService {
 
     public AgentSqlValidateResponse validate(AuthContext auth, String dataSourceId, AgentSqlRequest request) {
         EngineSupport engine = engine(auth, dataSourceId);
+        AgentNamespaceResolver.resolve(request.getDatabase(), request.getSchema());
         return mapper.validation(safety.evaluate(engine, request.getSql()));
     }
 

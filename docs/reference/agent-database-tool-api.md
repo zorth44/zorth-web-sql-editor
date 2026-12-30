@@ -30,7 +30,7 @@ When `internal-caller-key-required` is true, requests must also send `X-Internal
 | GET | `/internal/api/v1/agent/data-sources/{id}/databases` | NAMESPACE listing (`keyword`, `pageSize`, `pageToken`, `includeSystem`) — MySQL catalogs or PostgreSQL schemas as `kind=NAMESPACE` |
 | GET | `/internal/api/v1/agent/data-sources/{id}/tables` | Table search (`database`, `keyword`, `types`, `pageSize`, `pageToken`) |
 | GET | `/internal/api/v1/agent/data-sources/{id}/columns` | Cross-table column search (`database`, `keyword` required) |
-| GET | `/internal/api/v1/agent/data-sources/{id}/table-detail` | Columns, keys, indexes, optional `ddl`/`stats`, plus bounded `uniqueKeys`, outbound `foreignKeys`, per-section `coverage` and `appliedLimits` |
+| GET | `/internal/api/v1/agent/data-sources/{id}/table-detail` | Normalized columns (no `defaultValue`), primary key, cropped indexes, bounded `uniqueKeys`, outbound `foreignKeys`, per-section `coverage` and `appliedLimits` (no `ddl`/`stats`) |
 | GET | `/internal/api/v1/agent/data-sources/{id}/relationships` | One-hop imported/exported edges for one table (`database`, `table`, `direction`, `pageSize`, `pageToken`) |
 | POST | `/internal/api/v1/agent/data-sources/{id}/sql/validate` | Non-executing safety facts |
 | POST | `/internal/api/v1/agent/data-sources/{id}/sql/explain` | Normalized plan-only explain |
@@ -89,9 +89,9 @@ sql-editor:
 
 A client may request a smaller relationship `pageSize` but cannot raise the provider cap. Truncated sections and pages set `coverage=TRUNCATED` and include `appliedLimit`. Confirmed empty sections use `coverage=COMPLETE`. Engines that cannot supply unique/foreign-key/relationship metadata use `coverage=UNAVAILABLE` on table-detail sections, or `422 CAPABILITY_NOT_SUPPORTED` on `/relationships`. Ordinary indexes never create relationships. Unique keys use `UNIQUE_CONSTRAINT` only when the catalog proves a constraint; otherwise `UNIQUE_INDEX`.
 
-### Table detail additions
+### Table detail
 
-`GET /internal/api/v1/agent/data-sources/{id}/table-detail` keeps existing column, primary-key, `ddl`, and `stats` fields. Additive structured fields:
+`GET /internal/api/v1/agent/data-sources/{id}/table-detail` returns normalized column information (without per-column `defaultValue` or check expressions), primary key, cropped indexes, bounded `uniqueKeys`, outbound `foreignKeys`, per-section `coverage`, and `appliedLimits`. Structured fields:
 
 ```json
 {
@@ -121,7 +121,7 @@ A client may request a smaller relationship `pageSize` but cannot raise the prov
 }
 ```
 
-New structures omit raw DDL, default/check expressions, statistics, and vendor storage details. Web `/api/v1/**` table-detail is unchanged.
+Agent table-detail omits raw DDL, statistics, per-column `defaultValue`/check expressions, and vendor storage details. Web `/api/v1/**` table-detail is unchanged.
 
 ### Relationships
 

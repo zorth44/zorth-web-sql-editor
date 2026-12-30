@@ -193,6 +193,7 @@ class AgentApiContractTest {
             .andExpect(jsonPath("$.coverage.uniqueKeys.status").value("COMPLETE"))
             .andExpect(jsonPath("$.coverage.uniqueKeys.appliedLimit").value(32))
             .andExpect(jsonPath("$.appliedLimits.uniqueKeys").value(32))
+            .andExpect(jsonPath("$.columns[0].defaultValue").doesNotExist())
             .andExpect(jsonPath("$.ddl").doesNotExist())
             .andExpect(jsonPath("$.stats").doesNotExist())
             .andExpect(jsonPath("$.password").doesNotExist())
