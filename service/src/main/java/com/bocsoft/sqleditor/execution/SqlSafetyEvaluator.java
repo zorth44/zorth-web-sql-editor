@@ -47,14 +47,20 @@ public class SqlSafetyEvaluator {
         if (analyzed) {
             violations.add(new SqlFinding("EXPLAIN_ANALYZE_NOT_ALLOWED", "不允许 ANALYZE 执行计划"));
         }
+        boolean readOnlyViolation = false;
         if (type != StatementType.SELECT) {
             violations.add(new SqlFinding("READ_ONLY_VIOLATION", "只读模式只允许查询语句"));
+            readOnlyViolation = true;
         } else if (!agentSelect) {
             violations.add(new SqlFinding("EXPLAIN_STATEMENT_NOT_SUPPORTED", "仅支持单条只读 SELECT"));
+        } else if (SqlReadOnlyGuard.containsUnsafeWriteConstruct(single, engine.id())) {
+            violations.add(new SqlFinding("READ_ONLY_VIOLATION", "只读模式只允许查询语句"));
+            readOnlyViolation = true;
         }
         List<SqlTableRef> tables = extractTables(single);
         boolean valid = violations.isEmpty();
-        return new SqlSafetyAssessment(valid, type.name(), type == StatementType.SELECT && !analyzed && statements.size() == 1,
+        return new SqlSafetyAssessment(valid, type.name(),
+            type == StatementType.SELECT && !analyzed && statements.size() == 1 && !readOnlyViolation,
             false, tables, warnings, violations, single);
     }
 
