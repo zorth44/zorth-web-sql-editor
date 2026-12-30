@@ -54,7 +54,7 @@ public class AgentMetadataController {
                                                    @RequestParam(defaultValue = "100") int pageSize,
                                                    @RequestParam(required = false) String pageToken,
                                                    @RequestParam(defaultValue = "false") boolean includeSystem) {
-        return mapper.databases(metadata.databases(CurrentAuth.get(), id, keyword, pageSize, pageToken, includeSystem));
+        return mapper.databases(metadata.databases(CurrentAuth.get(), id, keyword, pageSize, pageToken, includeSystem, true));
     }
 
     @GetMapping("/data-sources/{id}/tables")
@@ -64,7 +64,7 @@ public class AgentMetadataController {
                                              @RequestParam(defaultValue = "TABLE,VIEW") String types,
                                              @RequestParam(defaultValue = "50") int pageSize,
                                              @RequestParam(required = false) String pageToken) {
-        return mapper.tables(metadata.tables(CurrentAuth.get(), id, database, keyword, types, pageSize, pageToken));
+        return mapper.tables(metadata.tables(CurrentAuth.get(), id, database, keyword, types, pageSize, pageToken, true));
     }
 
     @GetMapping("/data-sources/{id}/columns")
@@ -73,7 +73,7 @@ public class AgentMetadataController {
                                                @RequestParam String keyword,
                                                @RequestParam(defaultValue = "50") int pageSize,
                                                @RequestParam(required = false) String pageToken) {
-        return mapper.columns(metadata.columns(CurrentAuth.get(), id, database, keyword, pageSize, pageToken));
+        return mapper.columns(metadata.columns(CurrentAuth.get(), id, database, keyword, pageSize, pageToken, true));
     }
 
     @GetMapping("/data-sources/{id}/table-detail")

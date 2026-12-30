@@ -34,12 +34,14 @@ public class ExplainService {
 
     public SqlExecutionResponse plan(AuthContext auth, SqlExplainRequest request, String requestId, String clientIp) {
         return explain(auth, request, requestId, clientIp, ExplainMode.PLAN,
-            ExecutionSource.AI_AGENT_EXPLAIN, properties.getExecution().getTimeoutSeconds(), true).getResponse();
+            ExecutionSource.AI_AGENT_EXPLAIN, properties.getExecution().getTimeoutSeconds(), true, false).getResponse();
     }
 
     public ExplainOutcome planDetailed(AuthContext auth, SqlExplainRequest request, String requestId, String clientIp) {
+        int timeoutCap = Math.min(properties.getAgentApi().getTimeoutSeconds(),
+            properties.getExecution().getTimeoutSeconds());
         return explain(auth, request, requestId, clientIp, ExplainMode.PLAN,
-            ExecutionSource.AI_AGENT_EXPLAIN, properties.getExecution().getTimeoutSeconds(), true);
+            ExecutionSource.AI_AGENT_EXPLAIN, timeoutCap, true, true);
     }
 
     public SqlExecutionResponse analyze(AuthContext auth, SqlExplainRequest request, String requestId, String clientIp) {
@@ -48,7 +50,7 @@ public class ExplainService {
             throw new ApiException(HttpStatus.FORBIDDEN, "EXPLAIN_ANALYZE_DISABLED", "实测执行计划未启用");
         }
         return explain(auth, request, requestId, clientIp, ExplainMode.ANALYZE,
-            ExecutionSource.AI_AGENT_EXPLAIN_ANALYZE, config.getTimeoutSeconds(), true).getResponse();
+            ExecutionSource.AI_AGENT_EXPLAIN_ANALYZE, config.getTimeoutSeconds(), true, false).getResponse();
     }
 
     public int timeoutCap(ExplainMode mode) {
@@ -57,7 +59,8 @@ public class ExplainService {
     }
 
     private ExplainOutcome explain(AuthContext auth, SqlExplainRequest request, String requestId, String clientIp,
-                                   ExplainMode mode, String source, int timeoutCap, boolean readOnly) {
+                                   ExplainMode mode, String source, int timeoutCap, boolean readOnly,
+                                   boolean redactDatabaseErrors) {
         SavedDataSource dataSource = targets.require(auth, request.getDataSourceId());
         EngineSupport engine = targets.engine(dataSource);
         String sql = engine.requireSingle(request.getStatement());
@@ -74,7 +77,7 @@ public class ExplainService {
             request.getExecutionId(), request.getDataSourceId(), request.getDatabase(), rewritten,
             properties.getExecution().getDefaultRowLimit(), timeout,
             properties.getExecution().getMaxResultBytes(), Integer.MAX_VALUE,
-            readOnly, source, false);
+            readOnly, source, redactDatabaseErrors);
         ExecutionOutcome outcome = executions.run(auth, command, requestId, clientIp);
         PlanEvidence evidence = engine.normalizePlan(names(outcome.getResponse()), rows(outcome.getResponse()));
         return new ExplainOutcome(outcome.getResponse(), evidence);

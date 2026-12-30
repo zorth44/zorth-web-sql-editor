@@ -114,7 +114,7 @@ class AgentApiContractTest {
 
     @Test
     void listsDatabasesAsNamespacesWithoutCredentials() throws Exception {
-        when(metadata.databases(any(), eq("ds-1"), eq(""), eq(100), eq(null), eq(false)))
+        when(metadata.databases(any(), eq("ds-1"), eq(""), eq(100), eq(null), eq(false), eq(true)))
             .thenReturn(new CursorPage<>(Collections.singletonList(
                 new com.bocsoft.sqleditor.metadata.api.DatabaseItem("business")), null));
         mvc.perform(get("/internal/api/v1/agent/data-sources/ds-1/databases")

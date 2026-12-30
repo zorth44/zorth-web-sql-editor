@@ -227,6 +227,123 @@ class MetadataServiceTest {
             .isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void redactedDatabasesHidesVendorFailure() throws Exception {
+        TargetConnectionProvider targets = mock(TargetConnectionProvider.class);
+        Connection connection = mock(Connection.class);
+        EngineSupport engine = mock(EngineSupport.class);
+        AuthContext auth = new AuthContext("u", "user", "User", "product-a", "A", Instant.now().plusSeconds(60));
+        SavedDataSource source = new SavedDataSource("ds", "Orders", 1, null, new ConnectionConfiguration("MYSQL", "db", 3306, "u", "secret", null, "DISABLED", 10, Collections.emptyMap()));
+        when(targets.require(auth, "ds")).thenReturn(source);
+        when(targets.engine(source)).thenReturn(engine);
+        when(targets.borrow(source)).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(engine.listDatabases(eq(connection), eq(""), eq(false)))
+            .thenThrow(new java.sql.SQLException("Access denied for user vendor-secret at jdbc:mysql://secret-host/orders"));
+        MetadataService service = service(targets, properties());
+        assertThatThrownBy(() -> service.databases(auth, "ds", "", 100, null, false, true))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException exception = (ApiException) error;
+                assertThat(exception.getStatus()).isEqualTo(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
+                assertThat(exception.getCode()).isEqualTo("METADATA_QUERY_FAILED");
+                assertThat(exception.getMessage()).isEqualTo("元数据查询失败");
+                assertThat(exception.getMessage()).doesNotContain("vendor-secret").doesNotContain("secret-host");
+                assertThat(exception.getDetails()).isNull();
+            });
+    }
+
+    @Test
+    void redactedTablesHidesVendorFailure() throws Exception {
+        TargetConnectionProvider targets = mock(TargetConnectionProvider.class);
+        Connection connection = mock(Connection.class);
+        EngineSupport engine = mock(EngineSupport.class);
+        AuthContext auth = new AuthContext("u", "user", "User", "product-a", "A", Instant.now().plusSeconds(60));
+        SavedDataSource source = new SavedDataSource("ds", "Orders", 1, null, new ConnectionConfiguration("MYSQL", "db", 3306, "u", "secret", null, "DISABLED", 10, Collections.emptyMap()));
+        when(targets.require(auth, "ds")).thenReturn(source);
+        when(targets.engine(source)).thenReturn(engine);
+        when(targets.borrow(source)).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(engine.listTables(eq(connection), eq("orders"), eq(""), any(String[].class)))
+            .thenThrow(new java.sql.SQLException("Table 'vendor-secret' doesn't exist at jdbc:mysql://secret-host/orders"));
+        MetadataService service = service(targets, properties());
+        assertThatThrownBy(() -> service.tables(auth, "ds", "orders", "", "TABLE,VIEW", 100, null, true))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException exception = (ApiException) error;
+                assertThat(exception.getStatus()).isEqualTo(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
+                assertThat(exception.getCode()).isEqualTo("METADATA_QUERY_FAILED");
+                assertThat(exception.getMessage()).isEqualTo("元数据查询失败");
+                assertThat(exception.getMessage()).doesNotContain("vendor-secret").doesNotContain("secret-host");
+            });
+    }
+
+    @Test
+    void redactedColumnsHidesVendorFailure() throws Exception {
+        TargetConnectionProvider targets = mock(TargetConnectionProvider.class);
+        Connection connection = mock(Connection.class);
+        EngineSupport engine = mock(EngineSupport.class);
+        AuthContext auth = new AuthContext("u", "user", "User", "product-a", "A", Instant.now().plusSeconds(60));
+        SavedDataSource source = new SavedDataSource("ds", "Orders", 1, null, new ConnectionConfiguration("MYSQL", "db", 3306, "u", "secret", null, "DISABLED", 10, Collections.emptyMap()));
+        when(targets.require(auth, "ds")).thenReturn(source);
+        when(targets.engine(source)).thenReturn(engine);
+        when(targets.borrow(source)).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(engine.searchColumns(eq(connection), eq("orders"), eq("name")))
+            .thenThrow(new java.sql.SQLException("Unknown column vendor-secret at jdbc:mysql://secret-host/orders"));
+        MetadataService service = service(targets, properties());
+        assertThatThrownBy(() -> service.columns(auth, "ds", "orders", "name", 50, null, true))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException exception = (ApiException) error;
+                assertThat(exception.getStatus()).isEqualTo(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
+                assertThat(exception.getCode()).isEqualTo("METADATA_QUERY_FAILED");
+                assertThat(exception.getMessage()).isEqualTo("元数据查询失败");
+                assertThat(exception.getMessage()).doesNotContain("vendor-secret").doesNotContain("secret-host");
+            });
+    }
+
+    @Test
+    void defaultMetadataMethodsKeepVendorFailureMessage() throws Exception {
+        TargetConnectionProvider targets = mock(TargetConnectionProvider.class);
+        Connection connection = mock(Connection.class);
+        EngineSupport engine = mock(EngineSupport.class);
+        AuthContext auth = new AuthContext("u", "user", "User", "product-a", "A", Instant.now().plusSeconds(60));
+        SavedDataSource source = new SavedDataSource("ds", "Orders", 1, null, new ConnectionConfiguration("MYSQL", "db", 3306, "u", "secret", null, "DISABLED", 10, Collections.emptyMap()));
+        when(targets.require(auth, "ds")).thenReturn(source);
+        when(targets.engine(source)).thenReturn(engine);
+        when(targets.borrow(source)).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        String vendorMessage = "Access denied for user vendor-secret at jdbc:mysql://secret-host/orders";
+        when(engine.listDatabases(eq(connection), eq(""), eq(false)))
+            .thenThrow(new java.sql.SQLException(vendorMessage));
+        when(engine.listTables(eq(connection), eq("orders"), eq(""), any(String[].class)))
+            .thenThrow(new java.sql.SQLException(vendorMessage));
+        when(engine.searchColumns(eq(connection), eq("orders"), eq("name")))
+            .thenThrow(new java.sql.SQLException(vendorMessage));
+        MetadataService service = service(targets, properties());
+        assertThatThrownBy(() -> service.databases(auth, "ds", "", 100, null, false))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> {
+                ApiException exception = (ApiException) error;
+                assertThat(exception.getStatus()).isEqualTo(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY);
+                assertThat(exception.getCode()).isEqualTo("METADATA_QUERY_FAILED");
+                assertThat(exception.getMessage()).isEqualTo(vendorMessage);
+            });
+        assertThatThrownBy(() -> service.tables(auth, "ds", "orders", "", "TABLE,VIEW", 100, null))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).getMessage()).isEqualTo(vendorMessage));
+        assertThatThrownBy(() -> service.columns(auth, "ds", "orders", "name", 50, null))
+            .isInstanceOf(ApiException.class)
+            .satisfies(error -> assertThat(((ApiException) error).getMessage()).isEqualTo(vendorMessage));
+    }
+
+    private SqlEditorProperties properties() {
+        SqlEditorProperties p = new SqlEditorProperties();
+        p.getCursor().setSigningKey(Base64.getEncoder().encodeToString(new byte[32]));
+        return p;
+    }
+
     private MetadataService service(TargetConnectionProvider targets, SqlEditorProperties properties) {
         return new MetadataService(targets, new MetadataCursorCodec(new ObjectMapper(), properties),
             new RelationshipCursorCodec(new ObjectMapper(), properties), properties,

@@ -58,17 +58,27 @@ public class MetadataService {
     }
 
     public CursorPage<DatabaseItem> databases(AuthContext auth, String id, String keyword, int pageSize, String token, boolean includeSystem) {
+        return databases(auth, id, keyword, pageSize, token, includeSystem, false);
+    }
+
+    public CursorPage<DatabaseItem> databases(AuthContext auth, String id, String keyword, int pageSize, String token,
+                                              boolean includeSystem, boolean redactVendor) {
         if (pageSize < 1 || pageSize > 200) throw ApiException.validation("pageSize", "OUT_OF_RANGE", "每页数量必须在 1 到 200 之间");
         String q = normalize(keyword);
         String scope = id + "|db|" + q + "|" + includeSystem + "|" + pageSize;
         String after = cursors.decode(token, scope);
         SavedDataSource source = targets.require(auth, id);
         EngineSupport engine = targets.engine(source);
-        List<DatabaseItem> all = jdbc(source, engine, c -> engine.listDatabases(c, q, includeSystem), false);
+        List<DatabaseItem> all = jdbc(source, engine, c -> engine.listDatabases(c, q, includeSystem), redactVendor);
         return page(all, pageSize, after, scope, item -> item.getName());
     }
 
     public CursorPage<TableItem> tables(AuthContext auth, String id, String database, String keyword, String types, int pageSize, String token) {
+        return tables(auth, id, database, keyword, types, pageSize, token, false);
+    }
+
+    public CursorPage<TableItem> tables(AuthContext auth, String id, String database, String keyword, String types,
+                                        int pageSize, String token, boolean redactVendor) {
         SavedDataSource source = targets.require(auth, id);
         EngineSupport engine = targets.engine(source);
         engine.validateIdentifier("database", database);
@@ -77,7 +87,7 @@ public class MetadataService {
         String[] accepted = parseTypes(types);
         String scope = id + "|tables|" + database + "|" + q + "|" + String.join(",", accepted) + "|" + pageSize;
         String after = cursors.decode(token, scope);
-        List<TableItem> all = jdbc(source, engine, c -> engine.listTables(c, database, q, accepted), false);
+        List<TableItem> all = jdbc(source, engine, c -> engine.listTables(c, database, q, accepted), redactVendor);
         return page(all, pageSize, after, scope, item -> item.getName());
     }
 
@@ -167,6 +177,11 @@ public class MetadataService {
     }
 
     public CursorPage<ColumnSearchItem> columns(AuthContext auth, String id, String database, String keyword, int pageSize, String token) {
+        return columns(auth, id, database, keyword, pageSize, token, false);
+    }
+
+    public CursorPage<ColumnSearchItem> columns(AuthContext auth, String id, String database, String keyword,
+                                                int pageSize, String token, boolean redactVendor) {
         SavedDataSource source = targets.require(auth, id);
         EngineSupport engine = targets.engine(source);
         engine.validateIdentifier("database", database);
@@ -175,7 +190,7 @@ public class MetadataService {
         if (q.isEmpty()) throw ApiException.validation("keyword", "REQUIRED", "关键词不能为空");
         String scope = id + "|columns|" + database + "|" + q + "|" + pageSize;
         String after = cursors.decode(token, scope);
-        List<ColumnSearchItem> all = jdbc(source, engine, c -> engine.searchColumns(c, database, q), false);
+        List<ColumnSearchItem> all = jdbc(source, engine, c -> engine.searchColumns(c, database, q), redactVendor);
         return page(all, pageSize, after, scope, item -> item.cursorKey());
     }
 
