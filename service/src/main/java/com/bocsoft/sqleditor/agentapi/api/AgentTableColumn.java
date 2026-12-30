@@ -1,5 +1,8 @@
 package com.bocsoft.sqleditor.agentapi.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class AgentTableColumn {
     private final String name;
     private final String jdbcType;
@@ -9,13 +12,12 @@ public class AgentTableColumn {
     private final Integer scale;
     private final boolean nullable;
     private final boolean primaryKey;
-    private final String defaultValue;
     private final String extra;
     private final String comment;
     private final Integer ordinal;
 
     public AgentTableColumn(String name, String jdbcType, String typeName, Integer length, Integer precision,
-                            Integer scale, boolean nullable, boolean primaryKey, String defaultValue, String extra,
+                            Integer scale, boolean nullable, boolean primaryKey, String extra,
                             String comment, Integer ordinal) {
         this.name = name;
         this.jdbcType = jdbcType;
@@ -25,7 +27,6 @@ public class AgentTableColumn {
         this.scale = scale;
         this.nullable = nullable;
         this.primaryKey = primaryKey;
-        this.defaultValue = defaultValue;
         this.extra = extra;
         this.comment = comment;
         this.ordinal = ordinal;
@@ -39,7 +40,6 @@ public class AgentTableColumn {
     public Integer getScale() { return scale; }
     public boolean isNullable() { return nullable; }
     public boolean isPrimaryKey() { return primaryKey; }
-    public String getDefaultValue() { return defaultValue; }
     public String getExtra() { return extra; }
     public String getComment() { return comment; }
     public Integer getOrdinal() { return ordinal; }

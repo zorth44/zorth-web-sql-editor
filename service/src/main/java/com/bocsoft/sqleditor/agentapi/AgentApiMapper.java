@@ -93,8 +93,7 @@ public class AgentApiMapper {
             for (ColumnItem column : detail.getColumns()) {
                 columns.add(new AgentTableColumn(column.getName(), column.getJdbcType(), column.getTypeName(),
                     column.getLength(), column.getPrecision(), column.getScale(), column.isNullable(),
-                    column.isPrimaryKey(), column.getDefaultValue(), column.getExtra(), column.getComment(),
-                    column.getOrdinal()));
+                    column.isPrimaryKey(), column.getExtra(), column.getComment(), column.getOrdinal()));
             }
         }
         MetadataSection<UniqueKeyItem> uniqueKeys = source.getConstraints().getUniqueKeys();

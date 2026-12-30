@@ -3,6 +3,8 @@ package com.bocsoft.sqleditor.agentapi;
 import com.bocsoft.sqleditor.common.ApiException;
 import com.bocsoft.sqleditor.config.SqlEditorProperties;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
@@ -15,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Component
-@Order(Ordered.LOWEST_PRECEDENCE - 20)
+@Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class AgentInternalCallerFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Internal-Service-Key";
 
@@ -39,8 +41,9 @@ public class AgentInternalCallerFilter extends OncePerRequestFilter {
         try {
             String expected = properties.getAgentApi().getInternalCallerKey();
             String actual = request.getHeader(HEADER);
-            if (expected == null || expected.isEmpty() || actual == null || !expected.equals(actual)) {
-                throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "登录已过期，请重新登录");
+            if (expected == null || expected.isEmpty() || actual == null
+                || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8))) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "内部调用凭证无效或缺失");
             }
             chain.doFilter(request, response);
         } catch (ApiException exception) {
